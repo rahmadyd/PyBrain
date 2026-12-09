@@ -1,0 +1,121 @@
+import { useMemo } from 'react'
+import { Link, useParams, useSearchParams } from 'react-router-dom'
+import { ArrowLeft } from 'lucide-react'
+import type { GameModeId, Question } from '../types'
+import { QUESTIONS } from '../data/questions'
+import { gameModeById } from '../data/gameModes'
+import { useProgress } from '../context/ProgressContext'
+import { QuestionGame } from '../components/games/QuestionGame'
+import { CodePuzzleGame } from '../components/games/CodePuzzleGame'
+import { MemoryMatchGame } from '../components/games/MemoryMatchGame'
+import { BossBattleGame } from '../components/games/BossBattleGame'
+import { hashString, seededShuffle, shuffle, todayKey } from '../lib/utils'
+
+const QUIZ_SIZE = 8
+
+export function GamePage() {
+  const { modeId } = useParams()
+  const [searchParams] = useSearchParams()
+  const { progress } = useProgress()
+  const mode = modeId ? gameModeById(modeId) : undefined
+  const weak = searchParams.get('weak') === '1'
+
+  const weakQuestions = useMemo(() => {
+    return Object.entries(progress.questionStats)
+      .filter(([, stat]) => stat.attempts > 0 && stat.correct < stat.attempts)
+      .sort((a, b) => a[1].correct / a[1].attempts - b[1].correct / b[1].attempts)
+      .map(([id]) => QUESTIONS.find((q) => q.id === id))
+      .filter((q): q is Question => Boolean(q))
+    // snapshot at entry; deliberately not recomputed during a session
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [modeId, weak])
+
+  const questions = useMemo<Question[]>(() => {
+    if (!mode) return []
+    const id = mode.id as GameModeId
+    if (id === 'daily-challenge') {
+      return seededShuffle(QUESTIONS, hashString(todayKey())).slice(0, 7)
+    }
+    if (id === 'survival') {
+      const groups = ['beginner', 'intermediate', 'advanced'] as const
+      return groups.flatMap((level) => shuffle(QUESTIONS.filter((q) => q.difficulty === level)))
+    }
+    if (id === 'brain-quiz' && weak && weakQuestions.length >= 3) {
+      return weakQuestions.slice(0, QUIZ_SIZE)
+    }
+    const pool = QUESTIONS.filter((q) => q.modes.includes(id))
+    return shuffle(pool).slice(0, QUIZ_SIZE)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [modeId, weak])
+
+  if (!mode) {
+    return (
+      <div className="card mx-auto max-w-md p-8 text-center">
+        <p className="text-3xl">🎮</p>
+        <h1 className="mt-2 text-lg font-bold">Mode game tidak ditemukan</h1>
+        <p className="mt-1 text-sm text-muted">Mungkin tautannya salah.</p>
+        <Link to="/arcade" className="btn-primary mt-4">
+          Kembali ke Arcade
+        </Link>
+      </div>
+    )
+  }
+
+  let content: React.ReactNode = null
+  switch (mode.kind) {
+    case 'puzzle':
+      content = <CodePuzzleGame key={`${mode.id}`} />
+      break
+    case 'memory':
+      content = <MemoryMatchGame key={`${mode.id}`} />
+      break
+    case 'boss':
+      content = <BossBattleGame key={`${mode.id}`} />
+      break
+    case 'daily':
+      content = (
+        <QuestionGame
+          key={`${mode.id}`}
+          mode={mode.id}
+          title="Daily Challenge"
+          questions={questions}
+        />
+      )
+      break
+    case 'survival':
+      content = (
+        <QuestionGame
+          key={`${mode.id}`}
+          mode={mode.id}
+          title="Survival Mode"
+          questions={questions}
+          survival
+        />
+      )
+      break
+    default:
+      content = (
+        <QuestionGame
+          key={`${mode.id}-${weak}`}
+          mode={mode.id}
+          title={mode.name}
+          questions={questions}
+        />
+      )
+  }
+
+  return (
+    <div>
+      <div className="mb-4 flex items-center justify-between gap-2">
+        <Link to="/arcade" className="flex items-center gap-1 text-xs font-medium text-muted hover:text-ink">
+          <ArrowLeft size={13} /> Arcade
+        </Link>
+        <span className="chip">
+          {mode.name}
+          {weak && mode.id === 'brain-quiz' ? ' · latihan kelemahan' : ''}
+        </span>
+      </div>
+      {content}
+    </div>
+  )
+}
