@@ -12,7 +12,7 @@ import { ApiError, sendError, type ApiRequest, type ApiResponse } from './_lib/h
 
 const MIN_QUESTIONS = 6
 
-export const config = { maxDuration: 60 }
+export const config = { runtime: 'edge' }
 
 type PromptKind = 'mixed' | 'predict-output' | 'bug-hunt' | 'completion' | 'logic'
 
@@ -276,13 +276,19 @@ function defaultName(slot: number, model: string): string {
   return `Paket ${slot + 1} · ${shortModel} · ${date}`
 }
 
-export default async function handler(req: ApiRequest, res: ApiResponse) {
+function jsonResponse(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { 'Content-Type': 'application/json' },
+  })
+}
+
+export default async function handler(req: Request): Promise<Response> {
   if (req.method !== 'POST') {
-    res.status(405).json({ error: 'Method not allowed' })
-    return
+    return jsonResponse({ error: 'Method not allowed' }, 405)
   }
   try {
-    const body = (req.body ?? {}) as { model?: unknown; name?: unknown }
+    const body = (await req.json().catch(() => ({}))) as { model?: unknown; name?: unknown }
     const model = asString(body.model)
     const requestedName = asString(body.name)
     if (!model) throw new ApiError('Pilih model AI terlebih dahulu.', 400)
@@ -377,8 +383,12 @@ async function generateAllInOne(model: string, seen: Set<string>): Promise<Quest
     next[slotIndex] = questionPackage
     await writeSlots(next)
 
-    res.status(200).json({ package: questionPackage, slot: slotIndex })
+    return jsonResponse({ package: questionPackage, slot: slotIndex }, 200)
   } catch (error) {
-    sendError(res, error)
+    if (error instanceof ApiError) {
+      return jsonResponse({ error: error.message }, error.status)
+    }
+    const message = error instanceof Error ? error.message : 'Terjadi kesalahan pada server.'
+    return jsonResponse({ error: message }, 500)
   }
 }
