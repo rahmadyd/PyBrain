@@ -39,8 +39,8 @@ process.env.NVIDIA_API_KEY = nvidiaApiKey
 async function testHealthDirect() {
   console.log('\n🧪 Testing health check...')
   try {
-    const { listNvidiaModels } = await import('../api/_lib/nvidia.js')
-    const models = await listNvidiaModels()
+    const { listModels } = await import('../api/_lib/nvidia.js')
+    const models = await listModels()
     
     console.log(`✅ Health check PASSED - Found ${models.length} NVIDIA models`)
     console.log('📋 Available models (first 10):', models.slice(0, 10))

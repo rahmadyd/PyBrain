@@ -64,8 +64,8 @@ async function testHealth() {
 async function testModels() {
   console.log('\n🧪 Testing models endpoint...')
   try {
-    const { listNvidiaModels } = await import('../api/_lib/nvidia.js')
-    const models = await listNvidiaModels()
+    const { listModels } = await import('../api/_lib/nvidia.js')
+    const models = await listModels()
     
     console.log(`📊 Found ${models.length} models`)
     console.log('📋 First 5 models:', models.slice(0, 5))

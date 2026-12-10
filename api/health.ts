@@ -1,10 +1,10 @@
-import { listNvidiaModels } from './_lib/nvidia.js'
+import { listModels } from './_lib/nvidia.js'
 
 export const config = { runtime: 'nodejs' }
 
 export default async function handler(): Promise<Response> {
   try {
-    const models = await listNvidiaModels()
+    const models = await listModels()
     return new Response(
       JSON.stringify({
         status: 'healthy',
