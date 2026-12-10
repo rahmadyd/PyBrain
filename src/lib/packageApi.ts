@@ -13,9 +13,16 @@ export interface GenerateResponse {
 
 async function request<T>(url: string, init?: RequestInit): Promise<T> {
   const res = await fetch(url, init)
-  const data = (await res.json().catch(() => null)) as { error?: string } | null
+  const raw = await res.text()
+  let data: { error?: string } | null = null
+  try {
+    data = JSON.parse(raw) as { error?: string }
+  } catch {
+    data = null
+  }
   if (!res.ok) {
-    throw new Error(data?.error || `Permintaan gagal (${res.status}).`)
+    const detail = data?.error || raw.trim().slice(0, 300)
+    throw new Error(detail ? `(${res.status}) ${detail}` : `Permintaan gagal (${res.status}).`)
   }
   return data as T
 }
