@@ -1,6 +1,8 @@
 import { PACKAGE_CAPACITY, readSlots, writeSlots } from './_lib/store.js'
 import { queryValue, sendError, type ApiRequest, type ApiResponse } from './_lib/http.js'
 
+export const config = { runtime: 'nodejs' }
+
 export default async function handler(req: ApiRequest, res: ApiResponse) {
   try {
     if (req.method === 'GET') {
