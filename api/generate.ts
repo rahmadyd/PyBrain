@@ -386,13 +386,25 @@ async function generateAllInOne(model: string, seen: Set<string>): Promise<Quest
     return jsonResponse({ package: questionPackage, slot: slotIndex }, 200)
   } catch (error) {
     console.error('Error in generate endpoint:', error)
-    if (error instanceof Error) {
-      console.error('Error stack:', error.stack)
+    
+    // Fix for Edge runtime: instanceof doesn't work reliably with imported classes
+    if (error && typeof error === 'object') {
+      // Check if it's an ApiError by properties
+      if ('status' in error && error.name === 'ApiError') {
+        const apiError = error as ApiError
+        return jsonResponse({ error: apiError.message }, apiError.status)
+      }
+      
+      // Check if it's a standard Error
+      if ('message' in error) {
+        console.error('Error stack:', (error as any).stack)
+        return jsonResponse({ error: (error as Error).message }, 500)
+      }
     }
-    if (error instanceof ApiError) {
-      return jsonResponse({ error: error.message }, error.status)
-    }
-    const message = error instanceof Error ? error.message : 'Terjadi kesalahan pada server.'
+    
+    const message = error && typeof error === 'object' && 'message' in error 
+      ? (error as Error).message 
+      : 'Terjadi kesalahan pada server.'
     return jsonResponse({ error: message }, 500)
   }
 }

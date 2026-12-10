@@ -20,7 +20,11 @@ export default async function handler(): Promise<Response> {
       }
     )
   } catch (error) {
-    const message = error instanceof Error ? error.message : 'Unknown error'
+    // Fix for Edge runtime: instanceof doesn't work reliably
+    const message = error && typeof error === 'object' && 'message' in error 
+      ? (error as Error).message 
+      : 'Unknown error'
+    
     console.error('Health check failed:', error)
     return new Response(
       JSON.stringify({

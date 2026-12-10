@@ -109,7 +109,7 @@ export async function chatCompletion(
     if (!content) throw new ApiError('NVIDIA mengembalikan respons kosong.', 502)
     return content
   } catch (error) {
-    if (error instanceof DOMException && error.name === 'AbortError') {
+    if (error && typeof error === 'object' && 'name' in error && error.name === 'AbortError') {
       throw new ApiError('NVIDIA API tidak merespons dalam 15 detik. Coba lagi nanti atau pilih model yang lebih ringan.', 504)
     }
     throw error

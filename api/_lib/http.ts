@@ -20,8 +20,15 @@ export class ApiError extends Error {
 }
 
 export function sendError(res: ApiResponse, error: unknown): void {
-  const status = error instanceof ApiError ? error.status : 500
-  const message = error instanceof Error ? error.message : 'Terjadi kesalahan tak terduga.'
+  // Fix for Edge runtime: instanceof doesn't work reliably
+  const status = error && typeof error === 'object' && 'status' in error && error.name === 'ApiError'
+    ? (error as ApiError).status 
+    : 500
+  
+  const message = error && typeof error === 'object' && 'message' in error
+    ? (error as Error).message
+    : 'Terjadi kesalahan tak terduga.'
+  
   res.status(status).json({ error: message })
 }
 
