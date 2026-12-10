@@ -1,14 +1,13 @@
 import type { QuestionPackage } from '../types'
 
 export interface PackageListResponse {
-  slots: (QuestionPackage | null)[]
+  packages: Record<string, QuestionPackage[]>
   capacity: number
-  used: number
 }
 
 export interface GenerateResponse {
   package: QuestionPackage
-  slot: number
+  mode: string
 }
 
 async function request<T>(url: string, init?: RequestInit): Promise<T> {
@@ -35,11 +34,11 @@ export function fetchModels(): Promise<{ models: string[] }> {
   return request<{ models: string[] }>('/api/models')
 }
 
-export function generatePackage(model: string, name?: string): Promise<GenerateResponse> {
+export function generatePackage(model: string, name?: string, mode?: string): Promise<GenerateResponse> {
   return request<GenerateResponse>('/api/generate', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ model, name }),
+    body: JSON.stringify({ model, name, mode }),
   })
 }
 

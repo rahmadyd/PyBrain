@@ -18,10 +18,16 @@ export function GamePage() {
   const { modeId } = useParams()
   const [searchParams] = useSearchParams()
   const { progress } = useProgress()
-  const { activePackage } = usePackages()
+  const { packages, selectedModePackages, selectModePackage } = usePackages()
   const mode = modeId ? gameModeById(modeId) : undefined
   const weak = searchParams.get('weak') === '1'
-  const packageQuestions = activePackage?.questions ?? []
+  const modeIdValue = mode?.id
+  const modePackageList = modeIdValue ? (packages[modeIdValue] ?? []) : []
+  const selectedModeId = modeIdValue ? selectedModePackages[modeIdValue] : undefined
+  const selectedPackage = selectedModeId
+    ? modePackageList.find((pkg) => pkg.id === selectedModeId) ?? null
+    : null
+  const packageQuestions = selectedPackage?.questions ?? []
   const source = packageQuestions.length > 0 ? packageQuestions : QUESTIONS
 
   const weakQuestions = useMemo(() => {
@@ -32,7 +38,7 @@ export function GamePage() {
       .filter((q): q is Question => Boolean(q))
     // snapshot at entry; deliberately not recomputed during a session
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [modeId, weak, activePackage?.id])
+  }, [modeId, weak, selectedPackage?.id])
 
   const questions = useMemo<Question[]>(() => {
     if (!mode) return []
@@ -51,7 +57,7 @@ export function GamePage() {
     const fallback = QUESTIONS.filter((q) => q.modes.includes(id))
     return shuffle(pool.length > 0 ? pool : fallback).slice(0, QUIZ_SIZE)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [modeId, weak, activePackage?.id])
+  }, [modeId, weak, selectedPackage?.id])
 
   if (!mode) {
     return (
@@ -123,9 +129,29 @@ export function GamePage() {
         <span className="chip">
           {mode.name}
           {weak && mode.id === 'brain-quiz' ? ' · latihan kelemahan' : ''}
-          {activePackage ? ` · ${activePackage.name}` : ''}
+          {selectedPackage ? ` · ${selectedPackage.name}` : ''}
         </span>
       </div>
+      {modeIdValue && modePackageList.length > 0 && (
+        <div className="mb-4 flex items-center gap-2">
+          <label htmlFor="mode-package-select" className="text-xs font-medium text-muted">
+            Paket soal untuk mode ini
+          </label>
+          <select
+            id="mode-package-select"
+            value={selectedModeId ?? ''}
+            onChange={(event) => selectModePackage(modeIdValue, event.target.value || null)}
+            className="rounded-xl border border-line bg-surface-2/40 px-3 py-2 text-xs outline-none transition focus:border-brand-500"
+          >
+            <option value="">Soal bawaan (default)</option>
+            {modePackageList.map((pkg) => (
+              <option key={pkg.id} value={pkg.id}>
+                {pkg.name}
+              </option>
+            ))}
+          </select>
+        </div>
+      )}
       {content}
     </div>
   )

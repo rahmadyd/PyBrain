@@ -1,4 +1,4 @@
-import { PACKAGE_CAPACITY, readSlots, writeSlots } from './_lib/store.js'
+import { PACKAGE_CAPACITY_PER_MODE, readPackages, removePackageById, writePackages } from './_lib/store.js'
 import { queryValue, sendError, type ApiRequest, type ApiResponse } from './_lib/http.js'
 
 export const config = { runtime: 'nodejs' }
@@ -6,11 +6,10 @@ export const config = { runtime: 'nodejs' }
 export default async function handler(req: ApiRequest, res: ApiResponse) {
   try {
     if (req.method === 'GET') {
-      const slots = await readSlots()
+      const packages = await readPackages()
       res.status(200).json({
-        slots,
-        capacity: PACKAGE_CAPACITY,
-        used: slots.filter(Boolean).length,
+        packages,
+        capacity: PACKAGE_CAPACITY_PER_MODE,
       })
       return
     }
@@ -21,9 +20,9 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
         res.status(400).json({ error: 'Parameter id paket wajib diisi.' })
         return
       }
-      const slots = await readSlots()
-      const next = slots.map((slot) => (slot && slot.id === id ? null : slot))
-      await writeSlots(next)
+      const packages = await readPackages()
+      const next = removePackageById(packages, id)
+      await writePackages(next)
       res.status(200).json({ ok: true })
       return
     }

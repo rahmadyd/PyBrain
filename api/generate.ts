@@ -7,12 +7,15 @@ import type {
   QuestionType,
 } from '../src/types'
 import { chatCompletion, type ChatMessage } from './_lib/nvidia.js'
-import { firstEmptySlot, readSlots, writeSlots } from './_lib/store.js'
-import { ApiError, sendError, type ApiRequest, type ApiResponse } from './_lib/http.js'
+import {
+  PACKAGE_CAPACITY_PER_MODE,
+  type PackageMap,
+  readPackages,
+  writePackages,
+} from './_lib/store.js'
+import { ApiError } from './_lib/http.js'
 
-const MIN_QUESTIONS = 6
-
-export const config = { runtime: 'nodejs' }
+export const config = { runtime: 'nodejs', maxDuration: 60 }
 
 type PromptKind = 'mixed' | 'predict-output' | 'bug-hunt' | 'completion' | 'logic'
 
@@ -32,14 +35,6 @@ const SPECS: ModeSpec[] = [
   { mode: 'boss-battle', kind: 'predict-output', count: 3, harder: true },
 ]
 
-const REQUIRED_MODES: GameModeId[] = [
-  'brain-quiz',
-  'predict-output',
-  'bug-hunter',
-  'code-completion',
-  'logic-lab',
-]
-
 const TYPE_HINT: Record<PromptKind, string> = {
   mixed: 'Campur soal bertipe "multiple-choice" dan "true-false".',
   'predict-output':
@@ -47,9 +42,9 @@ const TYPE_HINT: Record<PromptKind, string> = {
   'bug-hunt':
     'Semua soal bertipe "bug-hunt": field "code" berisi kode Python yang bermasalah, pilihan jawaban berisi usulan perbaikan.',
   completion:
-    'Semua soal bertipe "completion": field "code" berisi kode dengan bagian "___" yang hilang, pilihan jawaban berisi potongan kode untuk mengisi "___".',
+    'Semua soal bertipe "completion": field "code" berisi kode dengan bagian "___" yang hilang, pilihan jawaban berupa potongan kode untuk mengisi "___".',
   logic:
-    'Semua soal bertipe "logic": teka-teki logika, pola, atau penalaran yang terhubung ke konsep programming (tanpa kode wajib).',
+    'Semua soal bertipe "logic": teka-tei logika, pola, atau penalaran yang terhubung ke konsep programming (tanpa kode wajib).',
 }
 
 function asString(value: unknown): string {
@@ -233,47 +228,26 @@ async function generateForSpec(
     { role: 'user', content: buildPrompt(spec) },
   ]
 
-  for (let attempt = 0; attempt < 1; attempt++) {
-    const text = await chatCompletion(model, messages, { temperature: 0.7, maxTokens: 1200 })
-    try {
-      const items = extractArray(text)
-      const questions: Question[] = []
-      items.forEach((item, index) => {
-        if (questions.length >= spec.count) return
-        const question = normalizeQuestion(item, {
-          mode: spec.mode,
-          kind: spec.kind,
-          index,
-          seen,
-        })
-        if (question) questions.push(question)
-      })
-      if (questions.length > 0) return questions
-    } catch {
-      // retry once with the same prompt
-    }
-  }
-  return []
+  const text = await chatCompletion(model, messages, { temperature: 0.7, maxTokens: 1200 })
+  const items = extractArray(text)
+  const questions: Question[] = []
+  items.forEach((item, index) => {
+    if (questions.length >= spec.count) return
+    const question = normalizeQuestion(item, {
+      mode: spec.mode,
+      kind: spec.kind,
+      index,
+      seen,
+    })
+    if (question) questions.push(question)
+  })
+  return questions
 }
 
-async function mapLimit<T, R>(items: T[], limit: number, fn: (item: T) => Promise<R>): Promise<R[]> {
-  const results: R[] = new Array(items.length)
-  let cursor = 0
-  async function worker() {
-    while (cursor < items.length) {
-      const index = cursor
-      cursor += 1
-      results[index] = await fn(items[index])
-    }
-  }
-  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, () => worker()))
-  return results
-}
-
-function defaultName(slot: number, model: string): string {
+function defaultName(mode: string, model: string): string {
   const shortModel = model.split('/').pop() || model
   const date = new Date().toISOString().slice(0, 10)
-  return `Paket ${slot + 1} · ${shortModel} · ${date}`
+  return `Paket ${mode} - ${shortModel} - ${date}`
 }
 
 function jsonResponse(body: unknown, status = 200): Response {
@@ -288,76 +262,44 @@ export default async function handler(req: Request): Promise<Response> {
     return jsonResponse({ error: 'Method not allowed' }, 405)
   }
   try {
-    const body = (await req.json().catch(() => ({}))) as { model?: unknown; name?: unknown }
+    const body = (await req.json().catch(() => ({}))) as { model?: unknown; name?: unknown; mode?: unknown }
     const model = asString(body.model)
     const requestedName = asString(body.name)
+    const mode = asString(body.mode)
     if (!model) throw new ApiError('Pilih model AI terlebih dahulu.', 400)
-
-    const slots = await readSlots()
-    const slotIndex = firstEmptySlot(slots)
-    if (slotIndex === -1) {
-      throw new ApiError('Semua 20 slot paket sudah penuh. Hapus salah satu paket dulu.', 409)
+    if (!mode) throw new ApiError('Pilih kategori mode dulu.', 400)
+    if (!SPECS.some((s) => s.mode === mode)) {
+      throw new ApiError(`Kategori "${mode}" tidak valid.`, 400)
     }
 
+    const packages = await readPackages()
+
+    // Collect existing question keys to avoid duplicates.
     const existingKeys = new Set<string>()
-    for (const pkg of slots) {
-      if (!pkg) continue
-      for (const question of pkg.questions) existingKeys.add(questionKey(question))
+    for (const list of Object.values(packages)) {
+      for (const pkg of list) {
+        for (const question of pkg.questions) existingKeys.add(questionKey(question))
+      }
     }
 
-const MODE_TO_KIND: Record<string, PromptKind> = {
-  'brain-quiz': 'mixed',
-  'predict-output': 'predict-output',
-  'bug-hunter': 'bug-hunt',
-  'code-completion': 'completion',
-  'logic-lab': 'logic',
-  'boss-battle': 'predict-output',
-}
-
-async function generateAllInOne(model: string, seen: Set<string>): Promise<Question[]> {
-  const messages: ChatMessage[] = [
-    {
-      role: 'system',
-      content:
-        'Kamu adalah pembuat soal Python berbahasa Indonesia. Balas HANYA dengan JSON array valid tanpa teks tambahan atau markdown.',
-    },
-    {
-      role: 'user',
-      content: [
-        'Buat tepat 8 soal Python sangat singkat dalam 1 JSON array untuk mode: "brain-quiz" (2), "predict-output" (2), "bug-hunter" (2), "code-completion" (1), "logic-lab" (1).',
-        'Format tiap objek:',
-        '{"mode":"brain-quiz|predict-output|bug-hunter|code-completion|logic-lab|boss-battle","type":"multiple-choice|true-false|predict-output|bug-hunt|completion|logic","difficulty":"beginner|intermediate|advanced","topic":"string","prompt":"string","code":"string opsional","options":[{"id":"a","text":"..."},{"id":"b","text":"..."},{"id":"c","text":"..."},{"id":"d","text":"..."}],"correct":"a","explanation":"string singkat"}',
-        'Aturan: predict-output/bug-hunt/completion wajib punya field "code". Untuk completion, gunakan "___" di "code". Gunakan bahasa Indonesia yang jelas dan ringkas.',
-      ].join('\n'),
-    },
-  ]
-
-  const text = await chatCompletion(model, messages, { temperature: 0.5, maxTokens: 1000 })
-  const items = extractArray(text)
-  const parsed: Question[] = []
-  items.forEach((raw, index) => {
-    const rec = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : null
-    const rawMode = rec ? asString(rec.mode) : ''
-    const mode = (rawMode in MODE_TO_KIND ? rawMode : REQUIRED_MODES[index % REQUIRED_MODES.length]) as GameModeId
-    const kind = MODE_TO_KIND[mode] ?? 'mixed'
-    const q = normalizeQuestion(raw, { mode, kind, index, seen })
-    if (q) parsed.push(q)
-  })
-  return parsed
-}
-
+    const spec = SPECS.find((s) => s.mode === mode)!
     const seen = new Set<string>()
-    const generated = await generateAllInOne(model, seen)
+    const generated = await generateForSpec(spec, model, seen)
     const fresh = generated.filter((question) => !existingKeys.has(questionKey(question)))
-
-    const missing = REQUIRED_MODES.filter(
-      (mode) => !fresh.some((question) => question.modes.includes(mode)),
-    )
-    if (fresh.length < MIN_QUESTIONS || missing.length > 0) {
+    if (fresh.length < 1) {
       throw new ApiError(
         'AI menghasilkan soal terlalu sedikit atau tidak valid. Coba generate ulang atau pilih model lain.',
         502,
       )
+    }
+
+    const fingerprint = fingerprintOf(fresh)
+    for (const list of Object.values(packages)) {
+      for (const pkg of list) {
+        if (pkg.fingerprint === fingerprint) {
+          throw new ApiError('Paket ini duplikat dengan paket yang sudah tersimpan.', 409)
+        }
+      }
     }
 
     const packageId = `pkg-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`
@@ -365,28 +307,30 @@ async function generateAllInOne(model: string, seen: Set<string>): Promise<Quest
       ...question,
       id: `${packageId}-q${index + 1}`,
     }))
-    const fingerprint = fingerprintOf(questions)
-    if (slots.some((pkg) => pkg && pkg.fingerprint === fingerprint)) {
-      throw new ApiError('Paket ini duplikat dengan paket yang sudah tersimpan.', 409)
-    }
-
     const questionPackage: QuestionPackage = {
       id: packageId,
-      name: requestedName || defaultName(slotIndex, model),
+      name: requestedName || defaultName(mode, model),
       model,
       createdAt: Date.now(),
       fingerprint,
       questions,
     }
 
-    const next = [...slots]
-    next[slotIndex] = questionPackage
-    await writeSlots(next)
+    // Assign to the mode's list. If full, replace the oldest package.
+    const next: PackageMap = {}
+    for (const [m, list] of Object.entries(packages)) next[m] = list
+    let list = next[mode] ?? []
+    if (list.length >= PACKAGE_CAPACITY_PER_MODE) {
+      list = list.slice(1)
+    }
+    list.push(questionPackage)
+    next[mode] = list
+    await writePackages(next)
 
-    return jsonResponse({ package: questionPackage, slot: slotIndex }, 200)
+    return jsonResponse({ package: questionPackage, mode }, 200)
   } catch (error) {
     console.error('Error in generate endpoint:', error)
-    
+
     // Fix for Edge runtime: instanceof doesn't work reliably with imported classes
     if (error && typeof error === 'object') {
       // Check if it's an ApiError by properties
@@ -394,16 +338,16 @@ async function generateAllInOne(model: string, seen: Set<string>): Promise<Quest
         const apiError = error as ApiError
         return jsonResponse({ error: apiError.message }, apiError.status)
       }
-      
+
       // Check if it's a standard Error
       if ('message' in error) {
-        console.error('Error stack:', (error as any).stack)
+        console.error('Error stack:', (error as Error).stack)
         return jsonResponse({ error: (error as Error).message }, 500)
       }
     }
-    
-    const message = error && typeof error === 'object' && 'message' in error 
-      ? (error as Error).message 
+
+    const message = error && typeof error === 'object' && 'message' in error
+      ? (error as Error).message
       : 'Terjadi kesalahan pada server.'
     return jsonResponse({ error: message }, 500)
   }

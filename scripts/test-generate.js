@@ -97,7 +97,7 @@ async function testGenerateLogic(model) {
       headers: {
         'Content-Type': 'application/json',
       },
-      body: JSON.stringify({ model })
+      body: JSON.stringify({ model, mode: 'brain-quiz' })
     })
     
     console.log('📤 Sending generate request...')

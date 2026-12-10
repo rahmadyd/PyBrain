@@ -71,8 +71,8 @@ async function testGenerateSetup() {
     console.log('✅ Generate endpoint imports successfully')
     
     // Check the config
-    if (generateHandler.config && generateHandler.config.runtime === 'edge') {
-      console.log('✅ Generate endpoint configured for Edge Runtime')
+    if (generateHandler.config && generateHandler.config.runtime === 'nodejs') {
+      console.log('✅ Generate endpoint configured for Node.js Runtime')
     }
     
     return true
@@ -92,10 +92,10 @@ async function testTimeoutLogic() {
     // Check if AbortController is used in the code
     const nvidiaCode = readFileSync(join(__dirname, '..', 'api', '_lib', 'nvidia.ts'), 'utf8')
     const hasAbortController = nvidiaCode.includes('AbortController')
-    const hasTimeout = nvidiaCode.includes('15000')
-    
+    const hasTimeout = nvidiaCode.includes('25000')
+
     if (hasAbortController && hasTimeout) {
-      console.log('✅ 15-second timeout with AbortController is configured')
+      console.log('✅ 25-second timeout with AbortController is configured')
     } else {
       console.log('⚠️  Timeout configuration may be incomplete')
     }

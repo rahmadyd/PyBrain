@@ -76,7 +76,7 @@ export async function chatCompletion(
   console.log('Calling NVIDIA API:', { model, url, messages: messages.length })
 
   const controller = new AbortController()
-  const timeoutId = setTimeout(() => controller.abort(), 55000) // 55 second timeout (Node.js 60s limit on Pro)
+  const timeoutId = setTimeout(() => controller.abort(), 25000) // 25 second timeout (2 attempts max = 50s < 60s limit)
 
   try {
     for (let attempt = 0; attempt < 2; attempt++) {
@@ -116,7 +116,7 @@ export async function chatCompletion(
         return content
       } catch (error) {
         if (error && typeof error === 'object' && 'name' in error && error.name === 'AbortError') {
-          throw new ApiError('NVIDIA API tidak merespons dalam 55 detik. Coba lagi nanti atau pilih model yang lebih ringan.', 504)
+          throw new ApiError('NVIDIA API tidak merespons dalam 25 detik. Coba lagi nanti atau pilih model yang lebih ringan.', 504)
         }
         if (attempt === 0 && error instanceof ApiError && error.status === 502) {
           console.log('Retrying NVIDIA API call...')

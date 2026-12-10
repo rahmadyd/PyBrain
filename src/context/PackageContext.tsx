@@ -15,42 +15,55 @@ import {
   generatePackage as apiGeneratePackage,
 } from '../lib/packageApi'
 
-const ACTIVE_KEY = 'pybrain:active-package-v1'
-const DEFAULT_CAPACITY = 20
+const SELECTED_KEY = 'pybrain:selected-mode-packages-v1'
+
+type SelectedMap = Record<string, string>
 
 interface PackageContextValue {
-  slots: (QuestionPackage | null)[]
+  packages: Record<string, QuestionPackage[]>
   capacity: number
-  activeId: string | null
-  activePackage: QuestionPackage | null
+  selectedModePackages: SelectedMap
   models: string[]
   loading: boolean
   loadingModels: boolean
   generating: boolean
   backendAvailable: boolean
   error: string | null
-  selectPackage: (id: string | null) => void
+  modePackages: (mode: string) => QuestionPackage[]
+  selectModePackage: (mode: string, id: string | null) => void
   refresh: () => Promise<void>
   loadModels: () => Promise<void>
-  generate: (model: string, name?: string) => Promise<QuestionPackage>
+  generate: (model: string, name?: string, mode?: string) => Promise<QuestionPackage>
   remove: (id: string) => Promise<void>
 }
 
 const PackageContext = createContext<PackageContextValue | null>(null)
 
-function readActiveId(): string | null {
-  if (typeof window === 'undefined') return null
+function readSelected(): SelectedMap {
+  if (typeof window === 'undefined') return {}
   try {
-    return window.localStorage.getItem(ACTIVE_KEY)
+    const raw = window.localStorage.getItem(SELECTED_KEY)
+    if (!raw) return {}
+    const parsed = JSON.parse(raw) as Record<string, string>
+    return parsed && typeof parsed === 'object' ? parsed : {}
   } catch {
-    return null
+    return {}
+  }
+}
+
+function writeSelected(map: SelectedMap): void {
+  if (typeof window === 'undefined') return
+  try {
+    window.localStorage.setItem(SELECTED_KEY, JSON.stringify(map))
+  } catch {
+    // ignore storage failures
   }
 }
 
 export function PackageProvider({ children }: { children: ReactNode }) {
-  const [slots, setSlots] = useState<(QuestionPackage | null)[]>([])
-  const [capacity, setCapacity] = useState(DEFAULT_CAPACITY)
-  const [activeId, setActiveId] = useState<string | null>(() => readActiveId())
+  const [packages, setPackages] = useState<Record<string, QuestionPackage[]>>({})
+  const [capacity, setCapacity] = useState(15)
+  const [selectedModePackages, setSelectedModePackages] = useState<SelectedMap>(() => readSelected())
   const [models, setModels] = useState<string[]>([])
   const [loading, setLoading] = useState(true)
   const [loadingModels, setLoadingModels] = useState(false)
@@ -62,7 +75,7 @@ export function PackageProvider({ children }: { children: ReactNode }) {
     setLoading(true)
     try {
       const data = await fetchPackageSlots()
-      setSlots(data.slots)
+      setPackages(data.packages)
       setCapacity(data.capacity)
       setBackendAvailable(true)
     } catch (err) {
@@ -77,14 +90,14 @@ export function PackageProvider({ children }: { children: ReactNode }) {
     void refresh()
   }, [refresh])
 
-  const selectPackage = useCallback((id: string | null) => {
-    setActiveId(id)
-    try {
-      if (id) window.localStorage.setItem(ACTIVE_KEY, id)
-      else window.localStorage.removeItem(ACTIVE_KEY)
-    } catch {
-      // ignore storage failures
-    }
+  const selectModePackage = useCallback((mode: string, id: string | null) => {
+    setSelectedModePackages((prev) => {
+      const next = { ...prev }
+      if (id) next[mode] = id
+      else delete next[mode]
+      writeSelected(next)
+      return next
+    })
   }, [])
 
   const loadModels = useCallback(async () => {
@@ -102,13 +115,14 @@ export function PackageProvider({ children }: { children: ReactNode }) {
   }, [models.length])
 
   const generate = useCallback(
-    async (model: string, name?: string) => {
+    async (model: string, name?: string, mode?: string) => {
+      if (!mode) throw new Error('Kategori mode wajib dipilih.')
       setGenerating(true)
       setError(null)
       try {
-        const data = await apiGeneratePackage(model, name)
+        const data = await apiGeneratePackage(model, name, mode)
         await refresh()
-        selectPackage(data.package.id)
+        selectModePackage(mode, data.package.id)
         return data.package
       } catch (err) {
         const message = err instanceof Error ? err.message : 'Gagal membuat paket soal.'
@@ -118,7 +132,7 @@ export function PackageProvider({ children }: { children: ReactNode }) {
         setGenerating(false)
       }
     },
-    [refresh, selectPackage],
+    [refresh, selectModePackage],
   )
 
   const remove = useCallback(
@@ -126,51 +140,59 @@ export function PackageProvider({ children }: { children: ReactNode }) {
       setError(null)
       try {
         await apiDeletePackage(id)
-        if (activeId === id) selectPackage(null)
         await refresh()
+        setSelectedModePackages((prev) => {
+          const next: SelectedMap = {}
+          for (const [mode, pkgId] of Object.entries(prev)) {
+            if (pkgId === id) continue
+            next[mode] = pkgId
+          }
+          writeSelected(next)
+          return next
+        })
       } catch (err) {
         setError(err instanceof Error ? err.message : 'Gagal menghapus paket.')
         throw err
       }
     },
-    [activeId, refresh, selectPackage],
+    [refresh],
   )
 
-  const activePackage = useMemo(
-    () => slots.find((slot) => slot?.id === activeId) ?? null,
-    [slots, activeId],
+  const modePackages = useCallback(
+    (mode: string) => packages[mode] ?? [],
+    [packages],
   )
 
   const value = useMemo<PackageContextValue>(
     () => ({
-      slots,
+      packages,
       capacity,
-      activeId,
-      activePackage,
+      selectedModePackages,
       models,
       loading,
       loadingModels,
       generating,
       backendAvailable,
       error,
-      selectPackage,
+      modePackages,
+      selectModePackage,
       refresh,
       loadModels,
       generate,
       remove,
     }),
     [
-      slots,
+      packages,
       capacity,
-      activeId,
-      activePackage,
+      selectedModePackages,
       models,
       loading,
       loadingModels,
       generating,
       backendAvailable,
       error,
-      selectPackage,
+      modePackages,
+      selectModePackage,
       refresh,
       loadModels,
       generate,
