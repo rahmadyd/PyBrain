@@ -233,8 +233,8 @@ async function generateForSpec(
     { role: 'user', content: buildPrompt(spec) },
   ]
 
-  for (let attempt = 0; attempt < 2; attempt++) {
-    const text = await chatCompletion(model, messages, { temperature: 0.7, maxTokens: 2048 })
+  for (let attempt = 0; attempt < 1; attempt++) {
+    const text = await chatCompletion(model, messages, { temperature: 0.7, maxTokens: 1200 })
     try {
       const items = extractArray(text)
       const questions: Question[] = []
@@ -300,7 +300,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
     }
 
     const seen = new Set<string>()
-    const groups = await mapLimit(SPECS, 3, (spec) => generateForSpec(spec, model, seen))
+    const groups = await mapLimit(SPECS, SPECS.length, (spec) => generateForSpec(spec, model, seen))
     const generated = groups.flat()
     const fresh = generated.filter((question) => !existingKeys.has(questionKey(question)))
 
