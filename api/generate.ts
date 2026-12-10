@@ -228,7 +228,7 @@ async function generateForSpec(
     { role: 'user', content: buildPrompt(spec) },
   ]
 
-  const text = await chatCompletion(model, messages, { temperature: 0.7, maxTokens: 1200 })
+  const text = await chatCompletion(model, messages, { temperature: 0.7, maxTokens: 3000 })
   const items = extractArray(text)
   const questions: Question[] = []
   items.forEach((item, index) => {
