@@ -7,7 +7,7 @@ import { cn } from '../../lib/utils'
 const DEFAULT_VALUE = '__default__'
 
 export function PackageBar() {
-  const { slots, capacity, activeId, activePackage, selectPackage, remove, backendAvailable } =
+  const { slots, capacity, activeId, activePackage, selectPackage, remove, backendAvailable, error } =
     usePackages()
   const [open, setOpen] = useState(false)
   const used = slots.filter(Boolean).length

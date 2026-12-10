@@ -6,6 +6,7 @@ import { HomePage } from './pages/HomePage'
 import { LearningCenterPage } from './pages/LearningCenter'
 import { LessonPage } from './pages/LessonPage'
 import { ArcadePage } from './pages/Arcade'
+import { GenerateQuestionsPage } from './pages/GenerateQuestionsPage'
 import { GamePage } from './pages/GamePage'
 import { PlaygroundPage } from './pages/Playground'
 import { ProgressPage } from './pages/ProgressPage'
@@ -28,6 +29,7 @@ export default function App() {
             <Route path="glossary" element={<GlossaryPage />} />
             <Route path="arcade" element={<ArcadePage />} />
             <Route path="arcade/:modeId" element={<GamePage />} />
+            <Route path="generate" element={<GenerateQuestionsPage />} />
             <Route path="playground" element={<PlaygroundPage />} />
             <Route path="progress" element={<ProgressPage />} />
             <Route path="achievements" element={<AchievementsPage />} />
