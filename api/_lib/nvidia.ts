@@ -1,4 +1,5 @@
 import { ApiError } from './http'
+import { readEnv } from './env'
 
 const DEFAULT_BASE_URL = 'https://integrate.api.nvidia.com/v1'
 
@@ -8,11 +9,11 @@ export interface ChatMessage {
 }
 
 function baseUrl(): string {
-  return (process.env.NVIDIA_BASE_URL || DEFAULT_BASE_URL).replace(/\/+$/, '')
+  return (readEnv('NVIDIA_BASE_URL') || DEFAULT_BASE_URL).replace(/\/+$/, '')
 }
 
 function apiKey(): string {
-  const key = process.env.NVIDIA_API_KEY
+  const key = readEnv('NVIDIA_API_KEY')
   if (!key) {
     throw new ApiError(
       'NVIDIA_API_KEY belum diatur di environment server. Tambahkan di Vercel (Settings → Environment Variables) atau file .env.local untuk development.',

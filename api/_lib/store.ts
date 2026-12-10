@@ -1,5 +1,6 @@
 import type { QuestionPackage } from '../../src/types'
 import { ApiError } from './http'
+import { readEnv } from './env'
 
 export const PACKAGE_CAPACITY = 20
 const PACKAGES_KEY = 'pybrain:question-packages:v1'
@@ -10,8 +11,8 @@ interface RedisConfig {
 }
 
 function redisConfig(): RedisConfig {
-  const url = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL
-  const token = process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN
+  const url = readEnv('KV_REST_API_URL') || readEnv('UPSTASH_REDIS_REST_URL')
+  const token = readEnv('KV_REST_API_TOKEN') || readEnv('UPSTASH_REDIS_REST_TOKEN')
   if (!url || !token) {
     throw new ApiError(
       'Penyimpanan paket belum dikonfigurasi. Hubungkan Vercel KV / Upstash Redis dan atur KV_REST_API_URL + KV_REST_API_TOKEN (atau UPSTASH_REDIS_REST_URL + UPSTASH_REDIS_REST_TOKEN).',
