@@ -6,9 +6,9 @@ import type {
   QuestionPackage,
   QuestionType,
 } from '../src/types'
-import { chatCompletion, type ChatMessage } from './_lib/nvidia'
-import { firstEmptySlot, readSlots, writeSlots } from './_lib/store'
-import { ApiError, sendError, type ApiRequest, type ApiResponse } from './_lib/http'
+import { chatCompletion, type ChatMessage } from './_lib/nvidia.js'
+import { firstEmptySlot, readSlots, writeSlots } from './_lib/store.js'
+import { ApiError, sendError, type ApiRequest, type ApiResponse } from './_lib/http.js'
 
 const MIN_QUESTIONS = 18
 

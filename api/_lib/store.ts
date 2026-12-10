@@ -1,6 +1,6 @@
 import type { QuestionPackage } from '../../src/types'
-import { ApiError } from './http'
-import { readEnv } from './env'
+import { ApiError } from './http.js'
+import { readEnv } from './env.js'
 
 export const PACKAGE_CAPACITY = 20
 const PACKAGES_KEY = 'pybrain:question-packages:v1'

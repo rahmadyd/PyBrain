@@ -1,5 +1,5 @@
-import { ApiError } from './http'
-import { readEnv } from './env'
+import { ApiError } from './http.js'
+import { readEnv } from './env.js'
 
 const DEFAULT_BASE_URL = 'https://integrate.api.nvidia.com/v1'
 

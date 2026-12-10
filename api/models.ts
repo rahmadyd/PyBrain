@@ -1,5 +1,5 @@
-import { listNvidiaModels } from './_lib/nvidia'
-import { sendError, type ApiRequest, type ApiResponse } from './_lib/http'
+import { listNvidiaModels } from './_lib/nvidia.js'
+import { sendError, type ApiRequest, type ApiResponse } from './_lib/http.js'
 
 export default async function handler(req: ApiRequest, res: ApiResponse) {
   if (req.method !== 'GET') {

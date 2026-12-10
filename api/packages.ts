@@ -1,5 +1,5 @@
-import { PACKAGE_CAPACITY, readSlots, writeSlots } from './_lib/store'
-import { queryValue, sendError, type ApiRequest, type ApiResponse } from './_lib/http'
+import { PACKAGE_CAPACITY, readSlots, writeSlots } from './_lib/store.js'
+import { queryValue, sendError, type ApiRequest, type ApiResponse } from './_lib/http.js'
 
 export default async function handler(req: ApiRequest, res: ApiResponse) {
   try {
