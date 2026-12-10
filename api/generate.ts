@@ -385,6 +385,10 @@ async function generateAllInOne(model: string, seen: Set<string>): Promise<Quest
 
     return jsonResponse({ package: questionPackage, slot: slotIndex }, 200)
   } catch (error) {
+    console.error('Error in generate endpoint:', error)
+    if (error instanceof Error) {
+      console.error('Error stack:', error.stack)
+    }
     if (error instanceof ApiError) {
       return jsonResponse({ error: error.message }, error.status)
     }

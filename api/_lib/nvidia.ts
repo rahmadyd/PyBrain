@@ -29,7 +29,9 @@ interface NvidiaErrorBody {
 
 async function readError(res: Response): Promise<string> {
   try {
-    const data = (await res.json()) as NvidiaErrorBody
+    const text = await res.text()
+    console.error('NVIDIA API error response:', { status: res.status, text })
+    const data = JSON.parse(text) as NvidiaErrorBody
     if (typeof data.error === 'string') return data.error
     if (data.error?.message) return data.error.message
   } catch {
@@ -42,11 +44,11 @@ const NON_CHAT_PATTERN =
   /embed|rerank|bge-|clip|sdxl|stable-diffusion|cosmos|trellis|whisper|parakeet|riva|ocr|tts|asr|deplot|fuyu|neva|vila|paligemma|molmim|diffdock|esmfold|alphafold/i
 
 const PREFERRED_MODELS = [
-  'meta/llama-3.1-8b-instruct',
-  'meta/llama-3.3-70b-instruct',
-  'meta/llama-3.1-70b-instruct',
-  'mistralai/mistral-7b-instruct-v0.3',
-  'qwen/qwen2.5-7b-instruct',
+  'minimaxai/minimax-m3.1-flash',
+  'google/gemma-3-12b-it',
+  'google/gemma-3-4b-it',
+  'mistralai/mistral-large-4-1t-a52b',
+  'z-ai/glm-5.3-flash',
 ]
 
 export async function listNvidiaModels(): Promise<string[]> {
@@ -70,26 +72,48 @@ export async function chatCompletion(
   messages: ChatMessage[],
   options: { temperature?: number; maxTokens?: number } = {},
 ): Promise<string> {
-  const res = await fetch(`${baseUrl()}/chat/completions`, {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${apiKey()}`,
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify({
-      model,
-      messages,
-      temperature: options.temperature ?? 0.7,
-      top_p: 0.9,
-      max_tokens: options.maxTokens ?? 2048,
-      stream: false,
-    }),
-  })
-  if (!res.ok) throw new ApiError(await readError(res), res.status === 401 ? 401 : 502)
-  const data = (await res.json()) as {
-    choices?: { message?: { content?: string } }[]
+  const url = `${baseUrl()}/chat/completions`
+  console.log('Calling NVIDIA API:', { model, url, messages: messages.length })
+  
+  const controller = new AbortController()
+  const timeoutId = setTimeout(() => controller.abort(), 15000) // 15 second timeout
+  
+  try {
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${apiKey()}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        model,
+        messages,
+        temperature: options.temperature ?? 0.7,
+        top_p: 0.9,
+        max_tokens: options.maxTokens ?? 2048,
+        stream: false,
+      }),
+      signal: controller.signal,
+    })
+    
+    if (!res.ok) {
+      const errorText = await readError(res)
+      console.error('NVIDIA API error:', { status: res.status, error: errorText })
+      throw new ApiError(errorText, res.status === 401 ? 401 : 502)
+    }
+    
+    const data = (await res.json()) as {
+      choices?: { message?: { content?: string } }[]
+    }
+    const content = data.choices?.[0]?.message?.content
+    if (!content) throw new ApiError('NVIDIA mengembalikan respons kosong.', 502)
+    return content
+  } catch (error) {
+    if (error instanceof DOMException && error.name === 'AbortError') {
+      throw new ApiError('NVIDIA API tidak merespons dalam 15 detik. Coba lagi nanti atau pilih model yang lebih ringan.', 504)
+    }
+    throw error
+  } finally {
+    clearTimeout(timeoutId)
   }
-  const content = data.choices?.[0]?.message?.content
-  if (!content) throw new ApiError('NVIDIA mengembalikan respons kosong.', 502)
-  return content
 }
