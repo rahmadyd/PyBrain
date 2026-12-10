@@ -52,9 +52,8 @@ export function PackageBar() {
       <button
         type="button"
         onClick={() => setOpen(true)}
-        disabled={!backendAvailable}
-        title={backendAvailable ? 'Generate paket soal baru' : 'Backend paket belum tersedia'}
-        className={cn('btn-primary h-9 text-xs', !backendAvailable && 'opacity-60')}
+        title={backendAvailable ? 'Generate paket soal baru' : error || 'Backend paket belum tersedia'}
+        className={cn('btn-primary h-9 text-xs', !backendAvailable && 'opacity-75')}
       >
         <Sparkles size={14} /> Generate
       </button>
