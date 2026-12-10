@@ -76,7 +76,7 @@ export async function chatCompletion(
   console.log('Calling NVIDIA API:', { model, url, messages: messages.length })
   
   const controller = new AbortController()
-  const timeoutId = setTimeout(() => controller.abort(), 20000) // 20 second timeout
+  const timeoutId = setTimeout(() => controller.abort(), 70000) // 70 second timeout (UI warns up to 1 minute)
   
   try {
     const res = await fetch(url, {
@@ -110,7 +110,7 @@ export async function chatCompletion(
     return content
   } catch (error) {
     if (error && typeof error === 'object' && 'name' in error && error.name === 'AbortError') {
-      throw new ApiError('NVIDIA API tidak merespons dalam 20 detik. Coba lagi nanti atau pilih model yang lebih ringan.', 504)
+      throw new ApiError('NVIDIA API tidak merespons dalam 70 detik. Coba lagi nanti atau pilih model yang lebih ringan.', 504)
     }
     throw error
   } finally {
