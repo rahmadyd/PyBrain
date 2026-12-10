@@ -74,57 +74,58 @@ export async function chatCompletion(
 ): Promise<string> {
   const url = `${baseUrl()}/chat/completions`
   console.log('Calling NVIDIA API:', { model, url, messages: messages.length })
-  
+
   const controller = new AbortController()
   const timeoutId = setTimeout(() => controller.abort(), 55000) // 55 second timeout (Node.js 60s limit on Pro)
-  
-  for (let attempt = 0; attempt < 2; attempt++) {
-    try {
-      const res = await fetch(url, {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${apiKey()}`,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          model,
-          messages,
-          temperature: options.temperature ?? 0.7,
-          top_p: 0.9,
-          max_tokens: options.maxTokens ?? 2048,
-          stream: false,
-        }),
-        signal: controller.signal,
-      })
-      
-      if (!res.ok) {
-        const errorText = await readError(res)
-        console.error('NVIDIA API error:', { status: res.status, error: errorText, attempt })
-        throw new ApiError(errorText, res.status === 401 ? 401 : 502)
+
+  try {
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        const res = await fetch(url, {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${apiKey()}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            model,
+            messages,
+            temperature: options.temperature ?? 0.7,
+            top_p: 0.9,
+            max_tokens: options.maxTokens ?? 2048,
+            stream: false,
+          }),
+          signal: controller.signal,
+        })
+
+        if (!res.ok) {
+          const errorText = await readError(res)
+          console.error('NVIDIA API error:', { status: res.status, error: errorText, attempt })
+          throw new ApiError(errorText, res.status === 401 ? 401 : 502)
+        }
+
+        const data = (await res.json()) as {
+          choices?: { message?: { content?: string } }[]
+        }
+        const content = data.choices?.[0]?.message?.content
+        if (!content) {
+          console.warn('NVIDIA empty content:', { model, attempt, data: JSON.stringify(data).slice(0, 500) })
+          if (attempt === 0) continue // retry once
+          throw new ApiError('NVIDIA mengembalikan respons kosong.', 502)
+        }
+        return content
+      } catch (error) {
+        if (error && typeof error === 'object' && 'name' in error && error.name === 'AbortError') {
+          throw new ApiError('NVIDIA API tidak merespons dalam 55 detik. Coba lagi nanti atau pilih model yang lebih ringan.', 504)
+        }
+        if (attempt === 0 && error instanceof ApiError && error.status === 502) {
+          console.log('Retrying NVIDIA API call...')
+          continue
+        }
+        throw error
       }
-      
-      const data = (await res.json()) as {
-        choices?: { message?: { content?: string } }[]
-      }
-      const content = data.choices?.[0]?.message?.content
-      if (!content) {
-        console.warn('NVIDIA empty content:', { model, attempt, data: JSON.stringify(data).slice(0, 500) })
-        if (attempt === 0) continue // retry once
-        throw new ApiError('NVIDIA mengembalikan respons kosong.', 502)
-      }
-      return content
-    } catch (error) {
-    if (error && typeof error === 'object' && 'name' in error && error.name === 'AbortError') {
-      throw new ApiError('NVIDIA API tidak merespons dalam 55 detik. Coba lagi nanti atau pilih model yang lebih ringan.', 504)
     }
-      if (attempt === 0 && error instanceof ApiError && error.status === 502) {
-        console.log('Retrying NVIDIA API call...')
-        continue
-      }
-      throw error
-    }
-  }
-  throw new ApiError('NVIDIA mengembalikan respons kosong setelah retry.', 502)
+    throw new ApiError('NVIDIA mengembalikan respons kosong setelah retry.', 502)
   } finally {
     clearTimeout(timeoutId)
   }
