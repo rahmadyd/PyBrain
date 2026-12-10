@@ -10,7 +10,7 @@ import { chatCompletion, type ChatMessage } from './_lib/nvidia.js'
 import { firstEmptySlot, readSlots, writeSlots } from './_lib/store.js'
 import { ApiError, sendError, type ApiRequest, type ApiResponse } from './_lib/http.js'
 
-const MIN_QUESTIONS = 18
+const MIN_QUESTIONS = 12
 
 export const config = { maxDuration: 60 }
 
@@ -299,9 +299,49 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
       for (const question of pkg.questions) existingKeys.add(questionKey(question))
     }
 
+const MODE_TO_KIND: Record<string, PromptKind> = {
+  'brain-quiz': 'mixed',
+  'predict-output': 'predict-output',
+  'bug-hunter': 'bug-hunt',
+  'code-completion': 'completion',
+  'logic-lab': 'logic',
+  'boss-battle': 'predict-output',
+}
+
+async function generateAllInOne(model: string, seen: Set<string>): Promise<Question[]> {
+  const messages: ChatMessage[] = [
+    {
+      role: 'system',
+      content:
+        'Kamu adalah pembuat soal Python berbahasa Indonesia. Balas HANYA dengan JSON array valid tanpa teks tambahan atau markdown.',
+    },
+    {
+      role: 'user',
+      content: [
+        'Buat tepat 18 soal Python dalam 1 JSON array (masing-masing 3 soal untuk mode: "brain-quiz", "predict-output", "bug-hunter", "code-completion", "logic-lab", "boss-battle").',
+        'Format tiap objek:',
+        '{"mode":"brain-quiz|predict-output|bug-hunter|code-completion|logic-lab|boss-battle","type":"multiple-choice|true-false|predict-output|bug-hunt|completion|logic","difficulty":"beginner|intermediate|advanced","topic":"string","prompt":"string","code":"string opsional","options":[{"id":"a","text":"..."},{"id":"b","text":"..."},{"id":"c","text":"..."},{"id":"d","text":"..."}],"correct":"a","explanation":"string singkat"}',
+        'Aturan: predict-output/bug-hunt/completion wajib punya field "code". Untuk completion, gunakan "___" di "code". Gunakan bahasa Indonesia yang jelas dan ringkas.',
+      ].join('\n'),
+    },
+  ]
+
+  const text = await chatCompletion(model, messages, { temperature: 0.7, maxTokens: 2800 })
+  const items = extractArray(text)
+  const parsed: Question[] = []
+  items.forEach((raw, index) => {
+    const rec = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : null
+    const rawMode = rec ? asString(rec.mode) : ''
+    const mode = (rawMode in MODE_TO_KIND ? rawMode : REQUIRED_MODES[index % REQUIRED_MODES.length]) as GameModeId
+    const kind = MODE_TO_KIND[mode] ?? 'mixed'
+    const q = normalizeQuestion(raw, { mode, kind, index, seen })
+    if (q) parsed.push(q)
+  })
+  return parsed
+}
+
     const seen = new Set<string>()
-    const groups = await mapLimit(SPECS, SPECS.length, (spec) => generateForSpec(spec, model, seen))
-    const generated = groups.flat()
+    const generated = await generateAllInOne(model, seen)
     const fresh = generated.filter((question) => !existingKeys.has(questionKey(question)))
 
     const missing = REQUIRED_MODES.filter(
