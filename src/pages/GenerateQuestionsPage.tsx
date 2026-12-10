@@ -171,7 +171,7 @@ export function GenerateQuestionsPage() {
         <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
           <span className="text-xs text-muted">
             {generating
-              ? 'AI sedang menyusun soal untuk semua kategori (bisa memakan waktu hingga 1 menit)...'
+              ? 'AI sedang menyusun soal untuk semua kategori (bisa memakan waktu hingga 55 detik)...'
               : 'Paket baru otomatis masuk ke slot kosong dan langsung aktif.'}
           </span>
           <button

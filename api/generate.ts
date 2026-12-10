@@ -12,7 +12,7 @@ import { ApiError, sendError, type ApiRequest, type ApiResponse } from './_lib/h
 
 const MIN_QUESTIONS = 6
 
-export const config = { runtime: 'edge' }
+export const config = { runtime: 'nodejs' }
 
 type PromptKind = 'mixed' | 'predict-output' | 'bug-hunt' | 'completion' | 'logic'
 
