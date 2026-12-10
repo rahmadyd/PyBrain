@@ -38,16 +38,31 @@ async function readError(res: Response): Promise<string> {
   return `NVIDIA API membalas status ${res.status}.`
 }
 
+const NON_CHAT_PATTERN =
+  /embed|rerank|bge-|clip|sdxl|stable-diffusion|cosmos|trellis|whisper|parakeet|riva|ocr|tts|asr|deplot|fuyu|neva|vila|paligemma|molmim|diffdock|esmfold|alphafold/i
+
+const PREFERRED_MODELS = [
+  'meta/llama-3.1-8b-instruct',
+  'meta/llama-3.3-70b-instruct',
+  'meta/llama-3.1-70b-instruct',
+  'mistralai/mistral-7b-instruct-v0.3',
+  'qwen/qwen2.5-7b-instruct',
+]
+
 export async function listNvidiaModels(): Promise<string[]> {
   const res = await fetch(`${baseUrl()}/models`, {
     headers: { Authorization: `Bearer ${apiKey()}` },
   })
   if (!res.ok) throw new ApiError(await readError(res), res.status === 401 ? 401 : 502)
   const data = (await res.json()) as { data?: { id?: string }[] }
-  return (data.data ?? [])
+  const filtered = (data.data ?? [])
     .map((item) => item.id)
-    .filter((id): id is string => typeof id === 'string' && id.length > 0)
+    .filter((id): id is string => typeof id === 'string' && id.length > 0 && !NON_CHAT_PATTERN.test(id))
     .sort((a, b) => a.localeCompare(b))
+
+  const preferred = PREFERRED_MODELS.filter((id) => filtered.includes(id))
+  const rest = filtered.filter((id) => !preferred.includes(id))
+  return [...preferred, ...rest]
 }
 
 export async function chatCompletion(
