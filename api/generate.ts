@@ -10,7 +10,7 @@ import { chatCompletion, type ChatMessage } from './_lib/nvidia.js'
 import { firstEmptySlot, readSlots, writeSlots } from './_lib/store.js'
 import { ApiError, sendError, type ApiRequest, type ApiResponse } from './_lib/http.js'
 
-const MIN_QUESTIONS = 8
+const MIN_QUESTIONS = 6
 
 export const config = { maxDuration: 60 }
 
@@ -318,7 +318,7 @@ async function generateAllInOne(model: string, seen: Set<string>): Promise<Quest
     {
       role: 'user',
       content: [
-        'Buat tepat 10 soal Python singkat dalam 1 JSON array (masing-masing 2 soal untuk mode: "brain-quiz", "predict-output", "bug-hunter", "code-completion", "logic-lab").',
+        'Buat tepat 8 soal Python sangat singkat dalam 1 JSON array untuk mode: "brain-quiz" (2), "predict-output" (2), "bug-hunter" (2), "code-completion" (1), "logic-lab" (1).',
         'Format tiap objek:',
         '{"mode":"brain-quiz|predict-output|bug-hunter|code-completion|logic-lab|boss-battle","type":"multiple-choice|true-false|predict-output|bug-hunt|completion|logic","difficulty":"beginner|intermediate|advanced","topic":"string","prompt":"string","code":"string opsional","options":[{"id":"a","text":"..."},{"id":"b","text":"..."},{"id":"c","text":"..."},{"id":"d","text":"..."}],"correct":"a","explanation":"string singkat"}',
         'Aturan: predict-output/bug-hunt/completion wajib punya field "code". Untuk completion, gunakan "___" di "code". Gunakan bahasa Indonesia yang jelas dan ringkas.',
@@ -326,7 +326,7 @@ async function generateAllInOne(model: string, seen: Set<string>): Promise<Quest
     },
   ]
 
-  const text = await chatCompletion(model, messages, { temperature: 0.7, maxTokens: 1500 })
+  const text = await chatCompletion(model, messages, { temperature: 0.5, maxTokens: 1000 })
   const items = extractArray(text)
   const parsed: Question[] = []
   items.forEach((raw, index) => {
