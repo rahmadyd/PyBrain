@@ -1,15 +1,10 @@
-import { useState } from 'react'
-import { Package, Sparkles, Trash2 } from 'lucide-react'
+import { Package, Trash2 } from 'lucide-react'
 import { usePackages } from '../../context/PackageContext'
-import { GeneratePackageModal } from './GeneratePackageModal'
-import { cn } from '../../lib/utils'
 
 const DEFAULT_VALUE = '__default__'
 
 export function PackageBar() {
-  const { slots, capacity, activeId, activePackage, selectPackage, remove, backendAvailable, error } =
-    usePackages()
-  const [open, setOpen] = useState(false)
+  const { slots, capacity, activeId, activePackage, selectPackage, remove } = usePackages()
   const used = slots.filter(Boolean).length
 
   return (
@@ -49,15 +44,6 @@ export function PackageBar() {
         </span>
       </div>
 
-      <button
-        type="button"
-        onClick={() => setOpen(true)}
-        title={backendAvailable ? 'Generate paket soal baru' : error || 'Backend paket belum tersedia'}
-        className={cn('btn-primary h-9 text-xs', !backendAvailable && 'opacity-75')}
-      >
-        <Sparkles size={14} /> Generate
-      </button>
-
       {activePackage && (
         <button
           type="button"
@@ -75,8 +61,6 @@ export function PackageBar() {
       <span className="text-[10px] font-medium text-muted">
         {used}/{capacity} paket
       </span>
-
-      <GeneratePackageModal open={open} onClose={() => setOpen(false)} />
     </div>
   )
 }
