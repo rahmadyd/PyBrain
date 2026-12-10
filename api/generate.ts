@@ -15,7 +15,7 @@ import {
 } from './_lib/store.js'
 import { ApiError } from './_lib/http.js'
 
-export const config = { runtime: 'nodejs', maxDuration: 60 }
+export const config = { runtime: 'nodejs' }
 
 type PromptKind = 'mixed' | 'predict-output' | 'bug-hunt' | 'completion' | 'logic'
 
