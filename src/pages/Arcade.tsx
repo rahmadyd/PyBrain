@@ -5,7 +5,6 @@ import {
   Bug,
   CalendarDays,
   Code2,
-  Flame,
   Gamepad2,
   Heart,
   Layers,
@@ -20,6 +19,7 @@ import {
 import { GAME_MODES } from '../data/gameModes'
 import { useProgress } from '../context/ProgressContext'
 import { PageHeader } from '../components/layout/AppShell'
+import { PackageBar } from '../components/arcade/PackageBar'
 import { Segmented } from '../components/ui/Extras'
 import { todayKey } from '../lib/utils'
 import { cn } from '../lib/utils'
@@ -64,11 +64,7 @@ export function ArcadePage() {
         eyebrow="Game Arcade"
         title="Belajar sambil bermain"
         description="Setiap mode punya mekanik berbeda. Semua jawaban salah tetap diberi penjelasan, tanpa hukuman permanen."
-        action={
-          <Link to="/arcade/daily-challenge" className="btn-primary text-xs">
-            <Flame size={14} /> Daily Challenge
-          </Link>
-        }
+        action={<PackageBar />}
       />
 
       <div className="relative mb-5 overflow-hidden rounded-2xl border border-line bg-gradient-to-r from-sun-400/15 via-surface to-brand-500/12 p-4 sm:p-5">

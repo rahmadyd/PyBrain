@@ -5,6 +5,7 @@ import type { GameModeId, Question } from '../types'
 import { QUESTIONS } from '../data/questions'
 import { gameModeById } from '../data/gameModes'
 import { useProgress } from '../context/ProgressContext'
+import { usePackages } from '../context/PackageContext'
 import { QuestionGame } from '../components/games/QuestionGame'
 import { CodePuzzleGame } from '../components/games/CodePuzzleGame'
 import { MemoryMatchGame } from '../components/games/MemoryMatchGame'
@@ -17,36 +18,40 @@ export function GamePage() {
   const { modeId } = useParams()
   const [searchParams] = useSearchParams()
   const { progress } = useProgress()
+  const { activePackage } = usePackages()
   const mode = modeId ? gameModeById(modeId) : undefined
   const weak = searchParams.get('weak') === '1'
+  const packageQuestions = activePackage?.questions ?? []
+  const source = packageQuestions.length > 0 ? packageQuestions : QUESTIONS
 
   const weakQuestions = useMemo(() => {
     return Object.entries(progress.questionStats)
       .filter(([, stat]) => stat.attempts > 0 && stat.correct < stat.attempts)
       .sort((a, b) => a[1].correct / a[1].attempts - b[1].correct / b[1].attempts)
-      .map(([id]) => QUESTIONS.find((q) => q.id === id))
+      .map(([id]) => source.find((q) => q.id === id) ?? QUESTIONS.find((q) => q.id === id))
       .filter((q): q is Question => Boolean(q))
     // snapshot at entry; deliberately not recomputed during a session
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [modeId, weak])
+  }, [modeId, weak, activePackage?.id])
 
   const questions = useMemo<Question[]>(() => {
     if (!mode) return []
     const id = mode.id as GameModeId
     if (id === 'daily-challenge') {
-      return seededShuffle(QUESTIONS, hashString(todayKey())).slice(0, 7)
+      return seededShuffle(source, hashString(todayKey())).slice(0, 7)
     }
     if (id === 'survival') {
       const groups = ['beginner', 'intermediate', 'advanced'] as const
-      return groups.flatMap((level) => shuffle(QUESTIONS.filter((q) => q.difficulty === level)))
+      return groups.flatMap((level) => shuffle(source.filter((q) => q.difficulty === level)))
     }
     if (id === 'brain-quiz' && weak && weakQuestions.length >= 3) {
       return weakQuestions.slice(0, QUIZ_SIZE)
     }
-    const pool = QUESTIONS.filter((q) => q.modes.includes(id))
-    return shuffle(pool).slice(0, QUIZ_SIZE)
+    const pool = source.filter((q) => q.modes.includes(id))
+    const fallback = QUESTIONS.filter((q) => q.modes.includes(id))
+    return shuffle(pool.length > 0 ? pool : fallback).slice(0, QUIZ_SIZE)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [modeId, weak])
+  }, [modeId, weak, activePackage?.id])
 
   if (!mode) {
     return (
@@ -70,7 +75,12 @@ export function GamePage() {
       content = <MemoryMatchGame key={`${mode.id}`} />
       break
     case 'boss':
-      content = <BossBattleGame key={`${mode.id}`} />
+      content = (
+        <BossBattleGame
+          key={`${mode.id}`}
+          questions={packageQuestions.length > 0 ? packageQuestions : undefined}
+        />
+      )
       break
     case 'daily':
       content = (
@@ -113,6 +123,7 @@ export function GamePage() {
         <span className="chip">
           {mode.name}
           {weak && mode.id === 'brain-quiz' ? ' · latihan kelemahan' : ''}
+          {activePackage ? ` · ${activePackage.name}` : ''}
         </span>
       </div>
       {content}

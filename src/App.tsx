@@ -1,5 +1,6 @@
 import { BrowserRouter, Route, Routes } from 'react-router-dom'
 import { ProgressProvider } from './context/ProgressContext'
+import { PackageProvider } from './context/PackageContext'
 import { AppShell } from './components/layout/AppShell'
 import { HomePage } from './pages/HomePage'
 import { LearningCenterPage } from './pages/LearningCenter'
@@ -16,7 +17,8 @@ import { NotFoundPage } from './pages/NotFoundPage'
 export default function App() {
   return (
     <ProgressProvider>
-      <BrowserRouter>
+      <PackageProvider>
+        <BrowserRouter>
         <Routes>
           <Route element={<AppShell />}>
             <Route index element={<HomePage />} />
@@ -31,8 +33,9 @@ export default function App() {
             <Route path="achievements" element={<AchievementsPage />} />
             <Route path="*" element={<NotFoundPage />} />
           </Route>
-        </Routes>
-      </BrowserRouter>
+          </Routes>
+        </BrowserRouter>
+      </PackageProvider>
     </ProgressProvider>
   )
 }

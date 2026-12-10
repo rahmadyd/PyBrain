@@ -25,9 +25,10 @@ interface Outcome {
 
 const BOSS_DAMAGE = 20
 
-export function BossBattleGame() {
+export function BossBattleGame({ questions }: { questions?: Question[] }) {
   const navigate = useNavigate()
   const { recordGame } = useProgress()
+  const source = questions && questions.length > 0 ? questions : QUESTIONS
   const [battle, setBattle] = useState<BattleConfig | null>(null)
   const [index, setIndex] = useState(0)
   const [hp, setHp] = useState(0)
@@ -37,8 +38,8 @@ export function BossBattleGame() {
   const recorded = useRef(false)
 
   function start(boss: BossDefinition) {
-    const pool = QUESTIONS.filter((q) => boss.topics.includes(q.topic))
-    const usable = pool.length > 0 ? pool : QUESTIONS
+    const pool = source.filter((q) => boss.topics.includes(q.topic))
+    const usable = pool.length > 0 ? pool : source
     const shuffled = shuffle(usable)
     const stages = Math.min(boss.stageCount, Math.max(3, usable.length))
     const deckSize = stages + 3

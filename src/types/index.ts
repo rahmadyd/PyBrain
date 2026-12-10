@@ -51,6 +51,16 @@ export interface Question {
   steps?: { line: string; note: string }[]
 }
 
+export interface QuestionPackage {
+  id: string
+  name: string
+  model: string
+  createdAt: number
+  /** stable hash of the normalized question prompts, used to reject duplicates */
+  fingerprint: string
+  questions: Question[]
+}
+
 export interface PracticeQuestion {
   id: string
   type: 'multiple-choice' | 'true-false' | 'fill-blank'

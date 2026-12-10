@@ -3,6 +3,7 @@ import { renderToString } from 'react-dom/server'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import type { ReactElement } from 'react'
 import { ProgressProvider } from '../src/context/ProgressContext'
+import { PackageProvider } from '../src/context/PackageContext'
 import { HomePage } from '../src/pages/HomePage'
 import { LearningCenterPage } from '../src/pages/LearningCenter'
 import { LessonPage } from '../src/pages/LessonPage'
@@ -18,7 +19,9 @@ function render(name: string, element: ReactElement, path = '/') {
   try {
     const html = renderToString(
       <ProgressProvider>
-        <MemoryRouter initialEntries={[path]}>{element}</MemoryRouter>
+        <PackageProvider>
+          <MemoryRouter initialEntries={[path]}>{element}</MemoryRouter>
+        </PackageProvider>
       </ProgressProvider>,
     )
     if (!html || html.length < 50) throw new Error('empty output')
