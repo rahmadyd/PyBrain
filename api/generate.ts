@@ -390,7 +390,7 @@ async function generateAllInOne(model: string, seen: Set<string>): Promise<Quest
     // Fix for Edge runtime: instanceof doesn't work reliably with imported classes
     if (error && typeof error === 'object') {
       // Check if it's an ApiError by properties
-      if ('status' in error && error.name === 'ApiError') {
+      if ('status' in error && (error as { name?: unknown }).name === 'ApiError') {
         const apiError = error as ApiError
         return jsonResponse({ error: apiError.message }, apiError.status)
       }

@@ -21,7 +21,7 @@ export class ApiError extends Error {
 
 export function sendError(res: ApiResponse, error: unknown): void {
   // Fix for Edge runtime: instanceof doesn't work reliably
-  const status = error && typeof error === 'object' && 'status' in error && error.name === 'ApiError'
+  const status = error && typeof error === 'object' && 'status' in error && (error as { name?: unknown }).name === 'ApiError'
     ? (error as ApiError).status 
     : 500
   
