@@ -79,16 +79,37 @@ Server akan berjalan di http://localhost:3000 dengan API endpoints yang berfungs
 
 ### 1. Setup Environment Variables di Vercel
 
+Environment variables **harus** diatur di Vercel untuk deployment production:
+
 1. Push code ke repository GitHub/GitLab
 2. Import project ke Vercel
 3. Di dashboard Vercel, pergi ke **Settings → Environment Variables**
 4. Tambahkan variable berikut:
-   - `NVIDIA_API_KEY` - API key dari NVIDIA AI
+   - `NVIDIA_API_KEY` - API key dari NVIDIA AI (wajib)
    - (Opsional) `NVIDIA_BASE_URL` - URL endpoint NVIDIA API
 
-### 2. Deploy
+#### Cara menambahkan environment variable di Vercel:
+1. **Project Settings** → **Environment Variables**
+2. Klik **Add New**
+3. Masukkan:
+   - **Name**: `NVIDIA_API_KEY`
+   - **Value**: (API key Anda dari https://build.nvidia.com/)
+   - **Environment**: Production (atau semua environment jika perlu)
+4. Klik **Save**
 
-Vercel akan otomatis mendeteksi dan deploy aplikasi. Konfigurasi sudah termasuk di `vercel.json`.
+### 2. Verifikasi Environment Variables
+
+Setelah deploy, verifikasi environment variables berjalan:
+1. Buka **Deployments** → pilih deployment terbaru
+2. Klik **View Build Logs**
+3. Cek tidak ada error tentang `NVIDIA_API_KEY`
+
+### 3. Test Deployment
+
+Setelah deploy selesai:
+1. Buka aplikasi di URL Vercel
+2. Coba generate soal baru
+3. Jika berhasil, environment variables sudah berfungsi
 
 ## Struktur Project
 
